@@ -28,7 +28,7 @@ export EMPERL_VENDORDIR="$BASEDIR/vendor"
 
 # Don't edit the following options unless you know what you're doing!
 # Note to self: In build.pl, we take advantage of the fact that on Perls >=v5.10.0, "$^V" is the same as the tag name.
-export EMPERL_PERLVER="v5.30.0"
+export EMPERL_PERLVER="v5.41.13"
 export EMPERL_PREFIX="/opt/perl"
 # Note: strace shows this is how file_packager.py is called: ["/usr/bin/python", "/home/haukex/emsdk/emscripten/1.38.28/tools/file_packager.py", "emperl.data", "--from-emcc", "--export-name=Module", "--preload", "/home/haukex/code/webperl/work/outputperl/opt/perl@/opt/perl", "--no-heap-copy"]
 export EMPERL_PRELOAD_FILE="$EMPERL_OUTPUTDIR$EMPERL_PREFIX@$EMPERL_PREFIX"
@@ -44,8 +44,8 @@ export EMPERL_DEBUG_FLAGS=""
 # http://kripken.github.io/emscripten-site/docs/compiling/WebAssembly.html#binaryen-codegen-options
 
 # Location and branch of the perl git repository that contains the emperl branch
-export EMPERL_PERL_REPO="https://github.com/haukex/emperl5.git"
-export EMPERL_PERL_BRANCH="emperl_$EMPERL_PERLVER"
+export EMPERL_PERL_REPO="https://github.com/antirs/perl5.git"
+export EMPERL_PERL_BRANCH="dev/enomem/v5.41.13/emperl5/fix-build-with-llvm-22-binaryen-125-emcc-4022"
 # Enabling this setting causes the local emperl branch to be deleted and re-fetched from the origin.
 # This is useful during development, when rewrites of the (unpublished!) git history of the branch might happen.
 export EMPERL_CLOBBER_BRANCH=0
