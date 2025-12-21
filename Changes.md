@@ -2,6 +2,11 @@
 WebPerl Changelog
 =================
 
+2025-12-12: v0.11-dev-enomem
+----------------------
+
+- Updated for Emscripten 4.0.22 and Perl v5.41.13
+
 
 2019-08-03: v0.11-beta
 ----------------------
