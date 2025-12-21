@@ -307,7 +307,7 @@ if ($needs_reconfig) { # this means that we cleaned the source tree above
 	my $d = pushd($C{PERLSRCDIR});
 	# note that we don't use -Dmksymlinks here because something in the
 	# Emscripten build process seems to have issues with the symlinks (?)
-	run {stdin=>\undef}, 'emconfigure', 'sh', 'Configure', '-des',
+	run {stdin=>\undef}, 'emconfigure', 'sh', 'Configure', '-des', '-Dusedevel',
 		'-Dhintfile=emscripten';
 }
 elsif ($opts{applyconfig}) {
