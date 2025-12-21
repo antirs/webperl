@@ -24,6 +24,7 @@ export EMPERL_PERLSRCDIR="$BASEDIR/emperl5"
 export EMPERL_HOSTPERLDIR="$BASEDIR/work/hostperl"
 export EMPERL_DOWNLOADDIR="$BASEDIR/work/download"
 export EMPERL_OUTPUTDIR="$BASEDIR/work/outputperl"
+export EMPERL_VENDORDIR="$BASEDIR/vendor"
 
 # Don't edit the following options unless you know what you're doing!
 # Note to self: In build.pl, we take advantage of the fact that on Perls >=v5.10.0, "$^V" is the same as the tag name.

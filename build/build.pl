@@ -11,6 +11,8 @@ Build script for WebPerl; see L<http://webperl.zero-g.net>.
    --showconf     - Show configuration
    --reconfig     - Force regeneration config.sh
    --forceext     - Force fetching of extensions
+   --vendorext    - Unpack bundled extensions instead of fetching
+   --skiptests    - Skip tests
    --applyconfig  - Apply any changes to config.sh (sh Configure -S)
    --remakeout    - Force rebuild of the output directory
    --forceemperl  - Force rebuild of emperl.js
@@ -63,7 +65,7 @@ use Pod::Strip ();
 use Archive::Zip qw/AZ_OK/;
 
 GetOptions(\my %opts,'showconf','reconfig','forceext','applyconfig',
-	'forceemperl','remakeout','dist=s','verbose')
+	'forceemperl','remakeout','dist=s','verbose','vendorext','skiptests',)
 	or HelpMessage(-exitval=>255);
 
 # check that emperl_config.sh has been run
@@ -74,10 +76,10 @@ die "Please edit 'emperl_config.sh' to point it to the correct location of 'emsd
 
 # copy over config variables from environment
 my %C = map {$_=>$ENV{'EMPERL_'.$_}} qw/ EXTENSIONS
-	HOSTPERLDIR OUTPUTDIR DOWNLOADDIR PERLSRCDIR
+	HOSTPERLDIR OUTPUTDIR DOWNLOADDIR PERLSRCDIR VENDORDIR
 	PREFIX PERLVER
 	PERL_REPO PERL_BRANCH CLOBBER_BRANCH /;
-$C{$_} = dir($C{$_}) for qw/ HOSTPERLDIR OUTPUTDIR DOWNLOADDIR PERLSRCDIR /;
+$C{$_} = dir($C{$_}) for qw/ HOSTPERLDIR OUTPUTDIR DOWNLOADDIR PERLSRCDIR VENDORDIR /;
 $C{EXTENSIONS} = [ split ' ', $C{EXTENSIONS} ];
 lock_hash %C;  # typo prevention
 dd \%C if $opts{showconf};
@@ -210,12 +212,12 @@ if (!verify_hostperl()) {
 		run {stdin=>\undef}, 'sh', file($C{PERLSRCDIR},'Configure'),
 			'-des', '-Dusedevel', '-Dmksymlinks';
 		make 'miniperl';
-		make 'minitest';
+		make 'minitest' if not $opts{skiptests};
 		make 'generate_uudmap';
 		#TODO Later: do we really need the following full perl build as well? (good for testing?)
 		# if we do, make the test for "perl" in verify_hostperl required, not optional
 		make 'perl';
-		make 'test';
+        make 'test' if not $opts{skiptests};;
 	}
 	$needs_reconfig=1;
 	die "something went wrong with hostperl" unless verify_hostperl();
@@ -253,57 +255,76 @@ if ($needs_reconfig) {
 }
 
 # ##### ##### ##### Step: Add custom extensions ##### ##### #####
+if ( $needs_reconfig || $opts{forceext} ) {
+    my $http;
+    if ( not $opts{vendorext} ) {
+        $http = HTTP::Tiny->new;
+    }
+    $C{DOWNLOADDIR}->mkpath(1);
+    for my $modname ( $C{EXTENSIONS}->@* ) {
+        my $file;
+        my $version;
+        if ( not $opts{vendorext} ) {
+            my $apiuri
+              = URI->new('https://fastapi.metacpan.org/v1/download_url');
+            $apiuri->path_segments( $apiuri->path_segments, $modname );
+            say STDERR "# Fetching $apiuri...";
+            my $resp1 = $http->get($apiuri);
+            die "$apiuri: $resp1->{status} $resp1->{reason}\n"
+              unless $resp1->{success};
+            my $apiresp = decode_json( $resp1->{content} );
+            $version = $apiresp->{version};
+            my $dluri = URI->new( $apiresp->{download_url} );
 
-if ($needs_reconfig || $opts{forceext}) {
-	my $http = HTTP::Tiny->new;
-	$C{DOWNLOADDIR}->mkpath(1);
-	for my $modname ($C{EXTENSIONS}->@*) {
-		my $apiuri = URI->new('https://fastapi.metacpan.org/v1/download_url');
-		$apiuri->path_segments( $apiuri->path_segments, $modname );
-		say STDERR "# Fetching $apiuri...";
-		my $resp1 = $http->get($apiuri);
-		die "$apiuri: $resp1->{status} $resp1->{reason}\n" unless $resp1->{success};
-		my $apiresp = decode_json($resp1->{content});
-		my $version = $apiresp->{version};
-		my $dluri = URI->new($apiresp->{download_url});
-		
-		my $file = $C{DOWNLOADDIR}->file( ($dluri->path_segments)[-1] );
-		die "I don't know what to do with this file type (yet): $file"
-			unless $file->basename=~/(?:\.tar\.gz|\.tgz)$/i;
-		
-		say STDERR "# Fetching $dluri into $file...";
-		my $resp2 = $http->mirror($dluri, $file);
-		die "$dluri: $resp2->{status} $resp2->{reason}\n" unless $resp2->{success};
-		say STDERR "# $dluri: $resp2->{status} $resp2->{reason}";
-		
-		my $tempd = dir( tempdir(DIR=>$C{DOWNLOADDIR}, CLEANUP => 1) );
-		{
-			my $d = pushd($tempd);
-			my @files = Archive::Tar->new->extract_archive($file, Archive::Tar::COMPRESS_GZIP);
-			say STDERR "# Extracted ",0+@files," files into $tempd";
-		}
-		
-		my @dirs = $tempd->children;
-		die "Can't handle the directory structure of this file (yet): $file"
-			unless @dirs==1 && $dirs[0]->is_dir;
-		my ($dirname) = $dirs[0]->basename =~ /^(.+)-\Q$version\E$/g
-			or die "Failed to parse ".$dirs[0]->basename;
-		my $targdir = $C{PERLSRCDIR}->subdir( 'ext', $dirname );
-		my $domove = 1;
-		if (-e $targdir) {
-			if ( prompt("WARNING: $targdir exists, Keep or Delete? [Kd]","k")=~/^\s*d/i )
-				{ $targdir->rmtree(1) }
-			else { $domove=0 }
-		}
-		if ($domove) {
-			say STDERR "# Moving $dirs[0] to $targdir";
-			dirmove($dirs[0], $targdir)
-				or die "move failed: $!";
-		}
-	}
-	say STDERR "# Done setting up modules";
+            $file = $C{DOWNLOADDIR}->file( ( $dluri->path_segments )[-1] );
+            die "I don't know what to do with this file type (yet): $file"
+              unless $file->basename =~ /(?:\.tar\.gz|\.tgz)$/i;
+            say STDERR "# Fetching $dluri into $file...";
+            my $resp2 = $http->mirror( $dluri, $file );
+            die "$dluri: $resp2->{status} $resp2->{reason}\n"
+              unless $resp2->{success};
+            say STDERR "# $dluri: $resp2->{status} $resp2->{reason}";
+        } else {
+            $file = $modname;
+            $file =~ s/::/-/g;
+            $file = (glob( file( $C{VENDORDIR}, $file . "-*" ) ))[0];
+            $version = $file;
+            $version =~ s/.*-(.*).tar.gz$/$1/;
+        }
+        my $tempd = dir( tempdir( DIR => $C{DOWNLOADDIR}, CLEANUP => 1 ) );
+        {
+            my $d     = pushd($tempd);
+            my @files = Archive::Tar->new->extract_archive( $file,
+                Archive::Tar::COMPRESS_GZIP );
+            say STDERR "# Extracted ", 0 + @files, " files into $tempd";
+        }
+        my @dirs = $tempd->children;
+        die "Can't handle the directory structure of this file (yet): $file"
+          unless @dirs == 1 && $dirs[0]->is_dir;
+        my ($dirname) = $dirs[0]->basename =~ /^(.+)-\Q$version\E$/g
+          or die "Failed to parse " . $dirs[0]->basename;
+        my $targdir = $C{PERLSRCDIR}->subdir( 'ext', $dirname );
+        my $domove  = 1;
+
+        if ( -e $targdir ) {
+            if (
+                prompt(
+                    "WARNING: $targdir exists, Keep or Delete? [Kd]", "k"
+                ) =~ /^\s*d/i
+              )
+            { $targdir->rmtree(1) }
+            else { $domove = 0 }
+        }
+        if ($domove) {
+            say STDERR "# Moving $dirs[0] to $targdir";
+            dirmove( $dirs[0], $targdir )
+              or die "move failed: $!";
+        }
+    }
+    say STDERR "# Done setting up modules";
+} else {
+    say STDERR "# Since we don't need a reconfig, not looking at extensions";
 }
-else { say STDERR "# Since we don't need a reconfig, not looking at extensions" }
 
 # ##### ##### ##### Step: Run configure ##### ##### #####
 
