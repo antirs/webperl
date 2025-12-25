@@ -47,7 +47,7 @@ export EMPERL_LD_DEBUG_FLAGS="-s ASSERTIONS=2 -s STACK_OVERFLOW_CHECK=2"
 
 # Location and branch of the perl git repository that contains the emperl branch
 export EMPERL_PERL_REPO="https://github.com/antirs/perl5.git"
-export EMPERL_PERL_BRANCH="dev/enomem/v5.41.13/emperl5/fix-build-with-llvm-22-binaryen-125-emcc-4022"
+export EMPERL_PERL_BRANCH="dev/enomem/v5.41.13/emperl5/fix-build-with-llvm-22-bin-125-emcc-4022"
 # Enabling this setting causes the local emperl branch to be deleted and re-fetched from the origin.
 # This is useful during development, when rewrites of the (unpublished!) git history of the branch might happen.
 export EMPERL_CLOBBER_BRANCH=0
