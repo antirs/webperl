@@ -1,0 +1,7 @@
+#!/bin/bash
+
+CONFIGDIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )"/ >/dev/null && pwd )"
+
+. "${CONFIGDIR}"/emperl_config.sh
+. "${CONFIGDIR}"/emcc/single.sh
+. "${CONFIGDIR}"/perl/5.41.13.sh

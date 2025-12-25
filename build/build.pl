@@ -97,7 +97,7 @@ my $needs_reconfig = !!$opts{reconfig};
 my %patches = map {
 	(my $basename = $_)=~s/\.patch$//;
 	( $basename, abs_path($_) );
-} glob('*.patch');
+} glob('patches/*.patch');
 
 # allows the user to just accept the default option
 if ( prompt("Accept all defaults? [yN]","n")=~/^\s*y/i ) {
