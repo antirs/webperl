@@ -424,8 +424,19 @@ if ($needs_reconfig || !-e $destdir || $opts{remakeout}) {
 	# rebuild of the output directory (a rebuild of emperl.js is enough)
 	safelink( $C{PERLSRCDIR}->file('ext','WebPerl','t','WebPerl.t'),
 		$destdir->file('dev','WebPerl.t') );
-	safelink( $C{PERLSRCDIR}->file('ext','WebPerl','lib','WebPerl.pm'),
-		$destdir->file('lib',$C{PERLVER}=~s/^v(?=5)//r,'wasm','WebPerl.pm') );
+    for my $perl_arch ( "wasm", "multi" ) {
+        if ( $perl_arch != "wasm" ) {
+            $perl_arch = "wasm-" . $perl_arch;
+        }
+        my $webperl_mod = $destdir->file( 'lib', $C{PERLVER} =~ s/^v(?=5)//r,
+            $perl_arch, 'WebPerl.pm' );
+        if ( -e $webperl_mod ) {
+            safelink(
+                $C{PERLSRCDIR}->file( 'ext', 'WebPerl', 'lib', 'WebPerl.pm' ),
+                $webperl_mod
+            );
+        }
+    }
 	
 	#TODO Later: Provide an easy way for users to add files to the virtual file system
 	
