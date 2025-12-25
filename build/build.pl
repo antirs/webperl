@@ -309,7 +309,7 @@ if ( $needs_reconfig || $opts{forceext} ) {
             $file =~ s/::/-/g;
             $file = (glob( file( $C{VENDORDIR}, $file . "-*" ) ))[0];
             $version = $file;
-            $version =~ s/.*-(.*).tar.gz$/$1/;
+            $version =~ s/.*-(.*).(tar.gz|tgz)$/$1/;
         }
         my $tempd = dir( tempdir( DIR => $C{DOWNLOADDIR}, CLEANUP => 1 ) );
         {
