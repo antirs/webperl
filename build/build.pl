@@ -13,6 +13,7 @@ Build script for WebPerl; see L<http://webperl.zero-g.net>.
    --forceext     - Force fetching of extensions
    --vendorext    - Unpack bundled extensions instead of fetching
    --skiptests    - Skip tests
+   --multiperl    - Multiplicity support
    --applyconfig  - Apply any changes to config.sh (sh Configure -S)
    --remakeout    - Force rebuild of the output directory
    --forceemperl  - Force rebuild of emperl.js
@@ -65,7 +66,8 @@ use Pod::Strip ();
 use Archive::Zip qw/AZ_OK/;
 
 GetOptions(\my %opts,'showconf','reconfig','forceext','applyconfig',
-	'forceemperl','remakeout','dist=s','verbose','vendorext','skiptests',)
+	'forceemperl','remakeout','dist=s','verbose','vendorext','skiptests',
+	'multiperl')
 	or HelpMessage(-exitval=>255);
 
 # newer versions of emscripten do not set EMSCRIPTEN, but they do put emcc on the PATH, so we can get it from there
@@ -96,6 +98,7 @@ my $needs_reconfig = !!$opts{reconfig};
 
 my %patches = map {
 	(my $basename = $_)=~s/\.patch$//;
+    $basename =~ s/^patches\///;
 	( $basename, abs_path($_) );
 } glob('patches/*.patch');
 
@@ -203,7 +206,8 @@ if (!verify_hostperl()) {
 	{
 		my $d = pushd($C{HOSTPERLDIR});
 		run {stdin=>\undef}, 'sh', file($C{PERLSRCDIR},'Configure'),
-			'-des', '-Dusedevel', '-Dmksymlinks';
+			'-des', '-Dusedevel', '-Dmksymlinks',
+			$opts{multiperl} ? '-Dusemultiplicity' : '-Uusemultiplicity';
 		make 'miniperl';
 		make 'minitest' if not $opts{skiptests};
 		make 'generate_uudmap';
@@ -225,7 +229,7 @@ if (!-e $config_sh) {
 else { say STDERR "# config.sh found" }
 
 if (-e $config_sh) {
-	my $our_mtime = file($FindBin::Bin, 'emperl_config.sh')->stat->mtime;
+	my $our_mtime = file($FindBin::Bin, 'configs/emperl_config.sh')->stat->mtime;
 	my $perl_mtime = $config_sh->stat->mtime;
 	if ($perl_mtime>$our_mtime)
 		{ say STDERR "# config.sh is newer than emperl_config.sh" }
@@ -359,6 +363,7 @@ if ($needs_reconfig) { # this means that we cleaned the source tree above
 	# note that we don't use -Dmksymlinks here because something in the
 	# Emscripten build process seems to have issues with the symlinks (?)
 	run {stdin=>\undef}, 'emconfigure', 'sh', 'Configure', '-des', '-Dusedevel',
+		$opts{multiperl} ? '-Dusemultiplicity' : '-Uusemultiplicity',
 		'-Dhintfile=emscripten';
 }
 elsif ($opts{applyconfig}) {
